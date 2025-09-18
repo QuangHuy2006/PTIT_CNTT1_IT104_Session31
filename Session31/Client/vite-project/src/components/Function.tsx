@@ -5,6 +5,8 @@ import AddModal from "./AddModal.tsx";
 import axios from "axios";
 export default function Function() {
   const [posts, setPost] = useState([]);
+  const [isFixModal, setIsFixModal] = useState(false);
+  const [index, setIndex] = useState(0);
   useEffect(() => {
     axios
       .get("http://localhost:3000/posts")
@@ -12,26 +14,88 @@ export default function Function() {
       .catch(() => alert("Không lấy được dữ liệu"));
   }, []);
   const handleAdd = () => {
-    const newPost = {
-      title: `${(document.querySelector(".title") as HTMLInputElement).value}`,
-      image: `${(document.querySelector(".image") as HTMLInputElement).value}`,
-      date: `${(document.querySelector(".date") as HTMLInputElement).value}`,
-      status: `${
-        (document.querySelector(".status") as HTMLInputElement).value
-      }`,
-    };
-    axios
-      .post("http://localhost:3000/posts", newPost)
-      .then(() => {alert("Thêm thành công")
-        return axios.get("http://localhost:3000/posts")
-      })
+    if (
+      (
+        document.querySelector(".versatileBtn") as HTMLButtonElement
+      ).textContent.includes("Thêm")
+    ) {
+      const newPost = {
+        id: { index },
+        title: `${
+          (document.querySelector(".title") as HTMLInputElement).value
+        }`,
+        image: `${
+          (document.querySelector(".image") as HTMLInputElement).value
+        }`,
+        date: `${(document.querySelector(".date") as HTMLInputElement).value}`,
+        status: `${
+          (document.querySelector(".status") as HTMLInputElement).value
+        }`,
+      };
+      
+      axios
+        .post("http://localhost:3000/posts", newPost)
+        .then(() => {
+          alert("Thêm thành công");
+          return axios.get("http://localhost:3000/posts");
+        })
+        .then((res) => setPost(res.data))
+        .catch(() => alert("Thêm thất bại"));
+    } else {
+      const newPost = {
+        id: Number(index),
+        title: `${
+          (document.querySelector(".title") as HTMLInputElement).value
+        }`,
+        image: `${
+          (document.querySelector(".image") as HTMLInputElement).value
+        }`,
+        date: `${(document.querySelector(".date") as HTMLInputElement).value}`,
+        status: `${
+          (document.querySelector(".status") as HTMLInputElement).value
+        }`,
+      };
+      console.log(`http://localhost:3000/posts/${index}`);
+      
+      axios
+        .put(`http://localhost:3000/posts/${index}`, newPost)
+        .then(() => {
+          alert("Sửa thành công");
+          axios
+            .get("http://localhost:3000/posts")
+            .then((res) => setPost(res.data));
+        })
+        .catch(() => alert("Sửa thất bại"));
+    }
+  };
+  const handleDelete = (e: React.MouseEvent<HTMLButtonElement>) => {
+    
+    const index = Number(e.currentTarget.getAttribute("data-id"));
+    axios.delete(`http://localhost:3000/posts/${index}`)
+    .then(() => {alert("Xóa thành công")
+      axios.get("http://localhost:3000/posts")
       .then((res) => setPost(res.data))
-      .catch(() => alert("Thêm thất bại"));
+    })
+    .catch(() => alert("Xóa thất bại"))
+    setIndex(index);
+  };
+
+  const handleFix = (e: React.MouseEvent<HTMLButtonElement>) => {
+    const index = Number(e.currentTarget.getAttribute("data-id"));
+    (document.querySelector(".title") as HTMLInputElement).value =
+      posts[index].title;
+    (document.querySelector(".image") as HTMLInputElement).value =
+      posts[index].image;
+    (document.querySelector(".date") as HTMLInputElement).value =
+      posts[index].date;
+    (document.querySelector(".status") as HTMLInputElement).value =
+      posts[index].status;
+    setIndex(index);
   };
   return (
-    <div className="container d-flex flex-column gap-4">
+    <div className="container d-flex flex-column gap-4 w-75">
       <div className="d-flex justify-content-between">
-        <div className="d-flex gap-3 w-50">
+        <div className="d-flex gap-3">
           <input
             type="text"
             placeholder="Nhập từ khóa tìm kiếm"
@@ -46,6 +110,7 @@ export default function Function() {
             className="btn btn-primary"
             data-bs-toggle="modal"
             data-bs-target="#staticBackdrop"
+            onClick={() => setIsFixModal(false)}
           >
             Thêm mới bài viết
           </button>
@@ -66,7 +131,7 @@ export default function Function() {
             </tr>
           </thead>
           <tbody>
-            {posts.map((post) => (
+            {posts.map((post, index) => (
               <tr>
                 <td scope="row" className="firstRow">
                   {post.id}
@@ -81,11 +146,23 @@ export default function Function() {
                   />
                 </td>
                 <td>{post.date}</td>
-                <td>{post.status}</td>
+                <td className={post.status === false ? "text-danger" : "text-success"}>{post.status === false ? "Chưa xuất bản" : "Đã xuất bản"}</td>
                 <td className="d-flex gap-3 justify-content-evenly">
-                  <button className="btn btn-warning">Chặn</button>
-                  <button className="btn btn-success">Sửa</button>
-                  <button className="btn btn-danger">Xóa</button>
+                  <button className="btn btn-warning" data-id={index + 1}>
+                    Chặn
+                  </button>
+                  <button
+                    className="btn btn-success"
+                    data-id={index + 1}
+                    data-bs-toggle="modal"
+                    data-bs-target="#staticBackdrop"
+                    onClick={handleFix}
+                  >
+                    Sửa
+                  </button>
+                  <button className="btn btn-danger" data-id={index + 1} onClick={handleDelete}>
+                    Xóa
+                  </button>
                 </td>
               </tr>
             ))}
@@ -105,7 +182,7 @@ export default function Function() {
             <div className="modal-content">
               <div className="modal-header">
                 <h1 className="modal-title fs-5" id="staticBackdropLabel">
-                  Thêm bài viết mới
+                  {isFixModal ? "Thêm bài viết mới" : "Cập nhật bài viết"}
                 </h1>
                 <button
                   type="button"
@@ -146,11 +223,11 @@ export default function Function() {
                 </button>
                 <button
                   type="button"
-                  className="btn btn-primary"
+                  className="btn btn-primary versatileBtn"
                   onClick={handleAdd}
                   data-bs-dismiss="modal"
                 >
-                  Thêm
+                  {isFixModal ? "Thêm" : "Cập nhật"}
                 </button>
               </div>
             </div>
